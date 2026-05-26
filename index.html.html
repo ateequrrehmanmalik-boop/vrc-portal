@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>VRC Sales Portal</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --green: #16a34a; --green-bg: #f0fdf4; --green-border: #86efac;
+  --green-dark: #166534; --green-mid: #22c55e;
+  --yellow-bg: #fefce8; --yellow-border: #fde047;
+  --red: #dc2626; --red-bg: #fef2f2; --red-border: #fca5a5;
+  --amber: #d97706; --amber-bg: #fffbeb; --amber-border: #fcd34d;
+  --gray: #6b7280; --gray-bg: #f9fafb; --border: #e5e7eb;
+  --text: #111827; --text2: #6b7280; --text3: #9ca3af;
+  --white: #ffffff; --radius: 10px; --radius-sm: 7px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f3f4f6; color: var(--text); min-height: 100vh; font-size: 15px; }
+
+/* ── LOGIN SCREEN ── */
+#login-screen {
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #052e16 0%, #14532d 60%, #166534 100%);
+  padding: 20px;
+}
+.login-card {
+  background: white; border-radius: 16px; padding: 36px 32px; width: 100%; max-width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+}
+.login-logo { text-align: center; margin-bottom: 28px; }
+.login-logo .icon { width: 56px; height: 56px; background: var(--green); border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+.login-logo h1 { font-size: 20px; font-weight: 700; color: var(--text); }
+.login-logo p { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.login-tabs { display: flex; background: var(--gray-bg); border-radius: 8px; padding: 3px; margin-bottom: 24px; }
+.login-tab { flex: 1; padding: 8px; text-align: center; font-size: 13px; font-weight: 600;
+  border-radius: 6px; border: none; background: none; cursor: pointer; color: var(--text2); transition: all .15s; }
+.login-tab.active { background: white; color: var(--green); box-shadow: var(--shadow); }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--text2); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
+.field input { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 14px; color: var(--text); outline: none; transition: border .15s; background: white; }
+.field input:focus { border-color: var(--green); }
+.btn-login { width: 100%; padding: 11px; background: var(--green); color: white; border: none;
+  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s; margin-top: 4px; }
+.btn-login:hover { background: var(--green-dark); }
+.btn-login:disabled { opacity: 0.6; cursor: not-allowed; }
+.login-error { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border);
+  border-radius: var(--radius-sm); padding: 10px 13px; font-size: 13px; margin-bottom: 14px; display: none; }
+.google-divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
+.google-divider span { font-size: 12px; color: var(--text3); }
+.google-divider::before, .google-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+#google-signin-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+  background: white; font-size: 14px; font-weight: 500; cursor: pointer; transition: background .15s; }
+#google-signin-btn:hover { background: var(--gray-bg); }
+
+/* ── APP SHELL ── */
+#app { display: none; min-height: 100vh; }
+header { background: var(--green-dark); color: white; padding: 0 16px;
+  display: flex; align-items: center; gap: 12px; height: 54px; position: sticky; top: 0; z-index: 50; }
+header .logo { font-size: 15px; font-weight: 700; flex: 1; }
+header .user-chip { font-size: 12px; background: rgba(255,255,255,0.15); padding: 4px 11px; border-radius: 99px; }
+header .role-chip { font-size: 11px; background: var(--green-mid); padding: 3px 9px; border-radius: 99px; font-weight: 600; }
+.btn-logout { background: none; border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 12px;
+  padding: 5px 11px; border-radius: 6px; cursor: pointer; }
+nav { background: white; border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; position: sticky; top: 54px; z-index: 49; }
+.nav-btn { padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--text2); border: none;
+  background: none; cursor: pointer; white-space: nowrap; border-bottom: 2px solid transparent;
+  transition: all .15s; flex-shrink: 0; }
+.nav-btn.active { color: var(--green); border-bottom-color: var(--green); }
+.main { max-width: 680px; margin: 0 auto; padding: 18px 14px; }
+.view { display: none; }
+.view.active { display: block; }
+
+/* ── CARDS & COMPONENTS ── */
+.card { background: white; border-radius: var(--radius); border: 1px solid var(--border); padding: 16px; margin-bottom: 12px; }
+.card-title { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+.section-lbl { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .07em; margin: 14px 0 8px; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.g4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px,1fr)); gap: 10px; }
+.f { display: flex; flex-direction: column; gap: 4px; }
+.f label { font-size: 12px; font-weight: 600; color: var(--text2); }
+.f input, .f select { font-size: 14px; padding: 8px 10px; border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text); width: 100%; outline: none; background: white; transition: border .15s; }
+.f input:focus, .f select:focus { border-color: var(--green); }
+.btn { padding: 9px 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600;
+  cursor: pointer; border: none; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn-green { background: var(--green); color: white; }
+.btn-green:hover { background: var(--green-dark); }
+.btn-green:disabled { opacity: .5; cursor: not-allowed; }
+.btn-full { width: 100%; justify-content: center; margin-top: 12px; padding: 11px; font-size: 14px; }
+.btn-outline { background: white; border: 1.5px solid var(--border); color: var(--text); }
+.btn-outline:hover { background: var(--gray-bg); }
+.btn-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.btn-red:hover { background: #fee2e2; }
+.btn-sm { padding: 5px 11px; font-size: 12px; }
+.alert { padding: 10px 13px; border-radius: var(--radius-sm); font-size: 13px; margin-bottom: 10px; display: flex; gap: 8px; align-items: flex-start; }
+.alert-warn  { background: var(--amber-bg); color: var(--amber); border: 1px solid var(--amber-border); }
+.alert-danger{ background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+.alert-ok    { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+.kpi { background: var(--gray-bg); border-radius: var(--radius-sm); padding: 11px 13px; }
+.kpi-lbl { font-size: 10px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; }
+.kpi-val { font-size: 22px; font-weight: 700; color: var(--text); }
+.kpi-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.shop-card { background: white; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 10px; }
+.shop-card-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.shop-name { font-size: 14px; font-weight: 700; }
+.badge { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 600; }
+.badge-ok   { background: var(--green-bg); color: var(--green); }
+.badge-warn { background: var(--red-bg); color: var(--red); }
+.badge-none { background: var(--gray-bg); color: var(--text3); }
+.stats4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; text-align: center; }
+.s-val { font-size: 15px; font-weight: 700; }
+.s-lbl { font-size: 10px; color: var(--text3); }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: left; padding: 7px 8px; font-size: 10px; font-weight: 700; color: var(--text3);
+  border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .05em; }
+td { padding: 8px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+.miss { color: var(--red); font-weight: 600; }
+.ok-status { color: var(--green); font-weight: 600; }
+.pill-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.pill { padding: 6px 14px; border-radius: 99px; border: 1.5px solid var(--border); font-size: 13px;
+  font-weight: 500; background: white; color: var(--text2); cursor: pointer; transition: all .15s; }
+.pill.active { background: var(--green-bg); color: var(--green); border-color: var(--green); }
+.preview-box { background: var(--green-bg); border: 1px solid var(--green-border); border-radius: var(--radius-sm); padding: 12px; margin-top: 12px; display: none; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+.modal-bg.open { display: flex; }
+.modal { background: white; border-radius: var(--radius); padding: 22px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; }
+.modal-title { font-size: 15px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+.close-btn { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text3); line-height: 1; }
+.spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1f2937;
+  color: white; padding: 10px 22px; border-radius: 99px; font-size: 13px; font-weight: 500;
+  z-index: 999; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.toast.show { opacity: 1; }
+.empty { text-align: center; padding: 28px; color: var(--text3); font-size: 14px; }
+.api-notice { background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; font-size: 13px; color: var(--amber); }
+.api-notice code { background: white; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-family: monospace; border: 1px solid var(--amber-border); }
+@media(max-width:480px){.g2,.g3{grid-template-columns:1fr}.stats4{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN SCREEN ═══════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </div>
+      <h1>VRC Sales Portal</h1>
+      <p>Daily sales tracker · Multi-shop</p>
+    </div>
+
+    <div id="login-error" class="login-error"></div>
+
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="setLoginMode('staff')">Staff Login</button>
+      <button class="login-tab" onclick="setLoginMode('boss')">Boss Login</button>
+    </div>
+
+    <!-- Staff login -->
+    <div id="staff-login-form">
+      <div class="field"><label>Username</label><input type="text" id="l-username" placeholder="Your username" autocomplete="username"/></div>
+      <div class="field"><label>Password</label><input type="password" id="l-password" placeholder="Your password" autocomplete="current-password"/></div>
+      <button class="btn-login" id="btn-staff-login" onclick="doStaffLogin()">Sign in</button>
+    </div>
+
+    <!-- Boss login -->
+    <div id="boss-login-form" style="display:none">
+      <button id="google-signin-btn" onclick="triggerGoogleLogin()">
+        <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.35-8.16 2.35-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        Continue with Google
+      </button>
+      <div class="google-divider"><span>Boss account only</span></div>
+      <p style="font-size:12px;color:var(--text3);text-align:center">Your Google account will be verified. First login auto-registers as boss.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="app">
+  <header>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    <span class="logo">VRC Portal</span>
+    <span class="user-chip" id="hdr-user">—</span>
+    <span class="role-chip" id="hdr-role">—</span>
+    <button class="btn-logout" onclick="logout()">Sign out</button>
+  </header>
+  <nav id="main-nav"></nav>
+
+  <div class="main">
+    <!-- SETUP NOTICE (shown until API URL is configured) -->
+    <div id="setup-notice" class="api-notice" style="display:none">
+      ⚙️ <strong>Setup needed:</strong> Paste your Google Apps Script URL below to connect the cloud database.
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <input type="url" id="api-url-input" placeholder="https://script.google.com/macros/s/..." style="flex:1;font-size:13px;padding:7px 10px;border:1px solid var(--amber-border);border-radius:6px;outline:none"/>
+        <button class="btn btn-outline btn-sm" onclick="saveApiUrl()">Save</button>
+      </div>
+    </div>
+
+    <!-- STAFF ENTRY VIEW -->
+    <div id="view-entry" class="view">
+      <div id="entry-alerts"></div>
+      <div class="card">
+        <div class="card-title">📍 Shop</div>
+        <div class="pill-bar" id="shop-pills"></div>
+        <div class="g2">
+          <div class="f"><label>Date</label><input type="date" id="e-date"/></div>
+          <div class="f"><label>Staff name</label><input type="text" id="e-staff" placeholder="Your name"/></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎮 Games & errors</div>
+        <div class="g2">
+          <div class="f"><label>VR Chair</label><input type="number" id="e-chair" placeholder="0" min="0" oninput="calcPreview()"/></div>
+          <div class="f"><label>VR Shooting</label><input type="number" id="e-shoot" placeholder="0" min="0" oninput="calcPreview()"/></div>
+        </div>
+        <div class="section-lbl">Errors</div>
+        <div class="g2">
+          <div class="f"><label>Chair errors</label><input type="number" id="e-err-c" placeholder="0" min="0" oninput="calcPreview()"/></div>
+          <div class="f"><label>Shooting errors</label><input type="number" id="e-err-s" placeholder="0" min="0" oninput="calcPreview()"/></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">💵 Payments (RM)</div>
+        <div class="g2">
+          <div class="f"><label>Cash collected</label><input type="number" id="e-cash" placeholder="0" min="0" oninput="calcPreview()"/></div>
+          <div class="f"><label>QR / e-wallet</label><input type="number" id="e-qr" placeholder="0" min="0" oninput="calcPreview()"/></div>
+        </div>
+        <div class="section-lbl">Deposit & cashout</div>
+        <div class="g2">
+          <div class="f"><label>Deposit (RM)</label><input type="number" id="e-dep" placeholder="0" min="0"/></div>
+          <div class="f"><label>Cashout (RM)</label><input type="number" id="e-co" placeholder="0" min="0"/></div>
+        </div>
+        <div class="preview-box" id="preview-box">
+          <div style="font-size:11px;font-weight:700;color:var(--green);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">Live calculation</div>
+          <div class="g3" id="preview-nums" style="margin-bottom:8px"></div>
+          <div id="preview-warn"></div>
+        </div>
+      </div>
+      <button class="btn btn-green btn-full" id="submit-btn" onclick="submitEntry()">✅ Submit daily report</button>
+    </div>
+
+    <!-- BOSS DASHBOARD VIEW -->
+    <div id="view-dashboard" class="view">
+      <div id="dash-alerts"></div>
+      <div class="g4" id="global-kpis" style="margin-bottom:14px"></div>
+      <div id="shop-cards"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="card-title" style="margin:0">📋 All entries</div>
+          <div style="display:flex;gap:8px">
+            <select id="filter-shop" onchange="loadDashboard()" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:6px">
+              <option value="">All shops</option>
+            </select>
+            <input type="month" id="filter-month" onchange="loadDashboard()" style="font-size:12px;padding:5px 8px;border:1px solid var(--border);border-radius:6px"/>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Date</th><th>Shop</th><th>Staff</th><th>Games</th><th>Sales</th><th>Status</th><th></th></tr></thead>
+          <tbody id="entries-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STAFF MANAGEMENT VIEW (boss only) -->
+    <div id="view-staff" class="view">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <div class="card-title" style="margin:0">👥 Staff accounts</div>
+          <button class="btn btn-green btn-sm" onclick="openAddStaff()">+ Add staff</button>
+        </div>
+        <table>
+          <thead><tr><th>Username</th><th>Shop</th><th>Status</th><th></th></tr></thead>
+          <tbody id="staff-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- EXPORT VIEW (boss only) -->
+    <div id="view-export" class="view">
+      <div class="card">
+        <div class="card-title">📥 Export Excel — matches original format</div>
+        <div class="g2" style="margin-bottom:12px">
+          <div class="f"><label>Shop</label>
+            <select id="exp-shop"><option value="">All shops</option></select>
+          </div>
+          <div class="f"><label>Month</label><input type="month" id="exp-month"/></div>
+        </div>
+        <div id="exp-preview" style="margin-bottom:12px"></div>
+        <button class="btn btn-green" onclick="exportExcel()">📥 Download Excel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODALS ═══ -->
+<!-- Edit entry modal -->
+<div class="modal-bg" id="edit-modal">
+  <div class="modal">
+    <div class="modal-title">Edit Entry <button class="close-btn" onclick="closeModal('edit-modal')">×</button></div>
+    <div id="edit-fields"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn btn-green" style="flex:1" onclick="saveEdit()">Save changes</button>
+      <button class="btn btn-red" onclick="confirmDelete()">🗑 Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add staff modal -->
+<div class="modal-bg" id="add-staff-modal">
+  <div class="modal">
+    <div class="modal-title">Add staff account <button class="close-btn" onclick="closeModal('add-staff-modal')">×</button></div>
+    <div class="field"><label>Username</label><input type="text" id="ns-user" placeholder="e.g. rosse_kl"/></div>
+    <div class="field"><label>Password</label><input type="password" id="ns-pass" placeholder="Strong password"/></div>
+    <div class="field"><label>Assign shop</label>
+      <select id="ns-shop"></select>
+    </div>
+    <button class="btn btn-green" style="width:100%;margin-top:4px" onclick="createStaff()">Create account</button>
+    <div id="add-staff-error" style="margin-top:10px;font-size:13px;color:var(--red);display:none"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  CONFIGURATION — paste your Apps Script URL after setup
+// ════════════════════════════════════════════════════════
+const GOOGLE_CLIENT_ID = 'YOUR_GOOGLE_CLIENT_ID'; // Replace after Google Cloud setup (free)
+const SHOPS = ['KL East Mall', 'KSL Mall', 'Shop 3', 'New Shop'];
+
+let API_URL = localStorage.getItem('vrc_api_url') || 'https://script.google.com/macros/s/AKfycbwcPpt5xuhn9DH5LiHR_gyJBL4xmHPAGot4cRGwUAFlBXkE5jplWQsfxJuxIyTqKncIDg/exec';
+let session = JSON.parse(localStorage.getItem('vrc_session') || 'null');
+let currentShop = '';
+let editingEntry = null;
+let allEntries = [];
+
+// ── API ───────────────────────────────────────────────────
+async function api(action, data = {}) {
+  if (!API_URL) { showToast('⚙️ Set your API URL first'); return { ok: false, error: 'No API URL' }; }
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action, token: session?.token, ...data })
+    });
+    return await res.json();
+  } catch(e) {
+    return { ok: false, error: 'Network error: ' + e.message };
+  }
+}
+
+// ── UTILS ─────────────────────────────────────────────────
+function n(id) { return parseFloat(document.getElementById(id)?.value) || 0; }
+function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
+
+function showToast(msg, dur = 3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function showError(containerId, msg) {
+  const el = document.getElementById(containerId);
+  if (el) { el.innerHTML = `<div class="alert alert-danger">⚠ ${msg}</div>`; }
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function saveApiUrl() {
+  const url = document.getElementById('api-url-input').value.trim();
+  if (!url) return;
+  API_URL = url;
+  localStorage.setItem('vrc_api_url', url);
+  document.getElementById('setup-notice').style.display = 'none';
+  showToast('✔ API URL saved!');
+}
+
+// ── LOGIN ─────────────────────────────────────────────────
+function setLoginMode(mode) {
+  document.querySelectorAll('.login-tab').forEach((t, i) =>
+    t.classList.toggle('active', i === (mode === 'staff' ? 0 : 1)));
+  document.getElementById('staff-login-form').style.display = mode === 'staff' ? 'block' : 'none';
+  document.getElementById('boss-login-form').style.display  = mode === 'boss'  ? 'block' : 'none';
+  document.getElementById('login-error').style.display = 'none';
+}
+
+async function doStaffLogin() {
+  const username = v('l-username'), password = v('l-password');
+  if (!username || !password) { showLoginError('Enter username and password'); return; }
+  const btn = document.getElementById('btn-staff-login');
+  btn.innerHTML = '<span class="spinner"></span> Signing in…'; btn.disabled = true;
+  const res = await api('login', { username, password });
+  btn.textContent = 'Sign in'; btn.disabled = false;
+  if (!res.ok) { showLoginError(res.error); return; }
+  finishLogin(res);
+}
+
+function triggerGoogleLogin() {
+  if (typeof google === 'undefined') { showLoginError('Google Sign-In not loaded. Check your internet.'); return; }
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: async (response) => {
+      const res = await api('loginBoss', { googleIdToken: response.credential });
+      if (!res.ok) { showLoginError(res.error); return; }
+      finishLogin(res);
+    }
+  });
+  google.accounts.id.prompt();
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function finishLogin(res) {
+  session = { token: res.token, username: res.username, role: res.role, shop: res.shop };
+  localStorage.setItem('vrc_session', JSON.stringify(session));
+  initApp();
+}
+
+function logout() {
+  if (session) api('logout', {});
+  session = null;
+  localStorage.removeItem('vrc_session');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+}
+
+// ── APP INIT ──────────────────────────────────────────────
+function initApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('hdr-user').textContent = session.username;
+  document.getElementById('hdr-role').textContent = session.role === 'boss' ? '👑 Boss' : '👤 Staff';
+
+  // Show setup notice if no API URL
+  document.getElementById('setup-notice').style.display = API_URL ? 'none' : 'block';
+
+  const isBoss = session.role === 'boss';
+  const nav = document.getElementById('main-nav');
+  const tabs = isBoss
+    ? [['entry','📝 Daily Entry'],['dashboard','📊 Dashboard'],['staff','👥 Staff'],['export','📥 Export']]
+    : [['entry','📝 Daily Entry']];
+  nav.innerHTML = tabs.map(([id, lbl]) =>
+    `<button class="nav-btn" onclick="switchTab('${id}')">${lbl}</button>`).join('');
+
+  // Populate shop filters
+  const filterShop = document.getElementById('filter-shop');
+  const expShop    = document.getElementById('exp-shop');
+  const nsShop     = document.getElementById('ns-shop');
+  SHOPS.forEach(s => {
+    if (filterShop) filterShop.innerHTML += `<option value="${s}">${s}</option>`;
+    if (expShop)    expShop.innerHTML    += `<option value="${s}">${s}</option>`;
+    if (nsShop)     nsShop.innerHTML     += `<option value="${s}">${s}</option>`;
+  });
+
+  // Set date default
+  document.getElementById('e-date').valueAsDate = new Date();
+  const now = new Date();
+  const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const expM = document.getElementById('exp-month');
+  const filtM = document.getElementById('filter-month');
+  if (expM)  expM.value  = monthStr;
+  if (filtM) filtM.value = monthStr;
+
+  // Shop pills
+  buildShopPills();
+
+  switchTab('entry');
+}
+
+function switchTab(id) {
+  document.querySelectorAll('.nav-btn').forEach(b =>
+    b.classList.toggle('active', b.textContent.includes(
+      id==='entry'?'Entry':id==='dashboard'?'Dashboard':id==='staff'?'Staff':'Export')));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + id)?.classList.add('active');
+  if (id === 'dashboard') loadDashboard();
+  if (id === 'staff') loadStaff();
+}
+
+// ── SHOP PILLS ────────────────────────────────────────────
+function buildShopPills() {
+  const isBoss = session.role === 'boss';
+  const shops = isBoss ? SHOPS : [session.shop];
+  currentShop = shops[0];
+  const staffName = document.getElementById('e-staff');
+  if (!isBoss) staffName.value = session.username;
+
+  document.getElementById('shop-pills').innerHTML = shops.map((s, i) =>
+    `<button class="pill ${i===0?'active':''}" onclick="selectShop(this,'${s}')">${s}</button>`
+  ).join('');
+}
+
+function selectShop(el, shop) {
+  document.querySelectorAll('#shop-pills .pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active'); currentShop = shop;
+}
+
+// ── ENTRY FORM ────────────────────────────────────────────
+function calcPreview() {
+  const chair=n('e-chair'),shoot=n('e-shoot'),errC=n('e-err-c'),errS=n('e-err-s');
+  const cash=n('e-cash'),qr=n('e-qr');
+  const games=chair+shoot, errors=errC+errS;
+  const expected=(games-errors)*10, collected=cash+qr;
+  const box=document.getElementById('preview-box');
+  if(games+collected===0){box.style.display='none';return;}
+  box.style.display='block';
+  document.getElementById('preview-nums').innerHTML=`
+    <div><div style="font-size:18px;font-weight:700">${games}</div><div style="font-size:10px;color:var(--text2)">Total games</div></div>
+    <div><div style="font-size:18px;font-weight:700;color:${collected===expected?'var(--green)':'var(--red)'}">RM${collected}</div><div style="font-size:10px;color:var(--text2)">Collected</div></div>
+    <div><div style="font-size:18px;font-weight:700">RM${expected}</div><div style="font-size:10px;color:var(--text2)">Expected</div></div>`;
+  const diff=Math.abs(collected-expected);
+  document.getElementById('preview-warn').innerHTML = diff>0&&games>0
+    ? `<div style="color:var(--amber);font-size:12px;font-weight:600">⚠ RM${diff} mismatch — boss will be notified</div>` : '';
+}
+
+async function submitEntry() {
+  const date=v('e-date'), staff=v('e-staff');
+  const alertEl = document.getElementById('entry-alerts');
+  alertEl.innerHTML = '';
+  if (!date||!staff) { alertEl.innerHTML='<div class="alert alert-warn">⚠ Enter your name and date.</div>'; return; }
+  if (!currentShop)  { alertEl.innerHTML='<div class="alert alert-warn">⚠ Select a shop.</div>'; return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.innerHTML = '<span class="spinner"></span> Submitting…'; btn.disabled = true;
+
+  const entry = {
+    date, shop: currentShop, staff_name: staff,
+    vr_chair: n('e-chair'), vr_shoot: n('e-shoot'),
+    err_chair: n('e-err-c'), err_shoot: n('e-err-s'),
+    deposit: n('e-dep'), cashout: n('e-co'),
+    cash_payment: n('e-cash'), qr_payment: n('e-qr')
+  };
+
+  const res = await api('submitEntry', { entry });
+  btn.innerHTML = '✅ Submit daily report'; btn.disabled = false;
+
+  if (!res.ok) { alertEl.innerHTML = `<div class="alert alert-danger">⚠ ${res.error}</div>`; return; }
+
+  if (res.mismatch) {
+    alertEl.innerHTML = `<div class="alert alert-warn">⚠ Submitted with mismatch of RM${res.diff||Math.abs(res.totalSales-res.collected)}. Boss has been emailed.</div>`;
+  } else {
+    alertEl.innerHTML = `<div class="alert alert-ok">✔ Report submitted for ${currentShop} on ${date}!</div>`;
+  }
+
+  ['e-chair','e-shoot','e-err-c','e-err-s','e-cash','e-qr','e-dep','e-co'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value='';
+  });
+  document.getElementById('preview-box').style.display='none';
+  document.getElementById('e-date').valueAsDate = new Date();
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────
+async function loadDashboard() {
+  const shop  = document.getElementById('filter-shop')?.value || '';
+  const month = document.getElementById('filter-month')?.value || '';
+  const res   = await api('getEntries', { shop, month });
+  if (!res.ok) { showError('dash-alerts', res.error); return; }
+
+  allEntries = res.entries || [];
+  const entries = allEntries;
+
+  // Alerts
+  const mismatches = entries.filter(e => e.status === 'Mismatch');
+  document.getElementById('dash-alerts').innerHTML = mismatches.slice(0,3).map(e =>
+    `<div class="alert alert-danger">🔔 Mismatch at <strong>${e.shop}</strong> on ${e.date} — staff: ${e.staff_name}</div>`).join('');
+
+  // KPIs
+  const tg=entries.reduce((s,e)=>s+Number(e.total_games||0),0);
+  const ts=entries.reduce((s,e)=>s+Number(e.total_sales||0),0);
+  const te=entries.reduce((s,e)=>s+Number(e.total_errors||0),0);
+  document.getElementById('global-kpis').innerHTML=`
+    <div class="kpi"><div class="kpi-lbl">Total games</div><div class="kpi-val">${tg}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Total sales (RM)</div><div class="kpi-val">${ts}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Errors</div><div class="kpi-val">${te}</div></div>
+    <div class="kpi"><div class="kpi-lbl">Days logged</div><div class="kpi-val">${entries.length}</div></div>`;
+
+  // Shop cards
+  const shops = [...new Set(entries.map(e=>e.shop))];
+  document.getElementById('shop-cards').innerHTML = SHOPS.map(s => {
+    const se=entries.filter(e=>e.shop===s);
+    if(!se.length) return '';
+    const g=se.reduce((x,e)=>x+Number(e.total_games||0),0);
+    const r=se.reduce((x,e)=>x+Number(e.total_sales||0),0);
+    const er=se.reduce((x,e)=>x+Number(e.total_errors||0),0);
+    const mis=se.filter(e=>e.status==='Mismatch').length;
+    const badge=mis?`<span class="badge badge-warn">⚠ ${mis} alert${mis>1?'s':''}</span>`:`<span class="badge badge-ok">✔ Clear</span>`;
+    return `<div class="shop-card">
+      <div class="shop-card-hdr"><span class="shop-name">${s}</span>${badge}</div>
+      <div class="stats4">
+        <div><div class="s-val">${g}</div><div class="s-lbl">Games</div></div>
+        <div><div class="s-val">RM${r}</div><div class="s-lbl">Sales</div></div>
+        <div><div class="s-val">${er}</div><div class="s-lbl">Errors</div></div>
+        <div><div class="s-val">${se.length}</div><div class="s-lbl">Days</div></div>
+      </div></div>`;}).join('');
+
+  // Table
+  document.getElementById('entries-tbody').innerHTML = entries.length===0
+    ? `<tr><td colspan="7" class="empty">No entries found</td></tr>`
+    : entries.map(e => `<tr>
+        <td>${e.date}</td>
+        <td>${e.shop}</td>
+        <td>${e.staff_name}</td>
+        <td>${e.total_games}</td>
+        <td>RM${e.total_sales}</td>
+        <td class="${e.status==='Mismatch'?'miss':'ok-status'}">${e.status==='Mismatch'?'⚠ Mismatch':'✔ OK'}</td>
+        <td><button class="btn btn-outline btn-sm" onclick='openEdit(${JSON.stringify(e)})'>Edit</button></td>
+      </tr>`).join('');
+}
+
+// ── EDIT ENTRY (boss only) ────────────────────────────────
+function openEdit(entry) {
+  editingEntry = entry;
+  document.getElementById('edit-fields').innerHTML = `
+    <div class="g2" style="margin-bottom:10px">
+      <div class="f"><label>Date</label><input type="date" id="ed-date" value="${entry.date}"/></div>
+      <div class="f"><label>Staff name</label><input type="text" id="ed-staff" value="${entry.staff_name}"/></div>
+    </div>
+    <div class="g2" style="margin-bottom:10px">
+      <div class="f"><label>VR Chair</label><input type="number" id="ed-chair" value="${entry.vr_chair}"/></div>
+      <div class="f"><label>VR Shooting</label><input type="number" id="ed-shoot" value="${entry.vr_shoot}"/></div>
+    </div>
+    <div class="g2" style="margin-bottom:10px">
+      <div class="f"><label>Chair errors</label><input type="number" id="ed-errc" value="${entry.err_chair}"/></div>
+      <div class="f"><label>Shoot errors</label><input type="number" id="ed-errs" value="${entry.err_shoot}"/></div>
+    </div>
+    <div class="g2" style="margin-bottom:10px">
+      <div class="f"><label>Cash (RM)</label><input type="number" id="ed-cash" value="${entry.cash_payment}"/></div>
+      <div class="f"><label>QR (RM)</label><input type="number" id="ed-qr" value="${entry.qr_payment}"/></div>
+    </div>
+    <div class="g2">
+      <div class="f"><label>Deposit (RM)</label><input type="number" id="ed-dep" value="${entry.deposit}"/></div>
+      <div class="f"><label>Cashout (RM)</label><input type="number" id="ed-co" value="${entry.cashout}"/></div>
+    </div>`;
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+async function saveEdit() {
+  const updates = {
+    date: v('ed-date'), staff_name: v('ed-staff'),
+    vr_chair: n('ed-chair'), vr_shoot: n('ed-shoot'),
+    err_chair: n('ed-errc'), err_shoot: n('ed-errs'),
+    cash_payment: n('ed-cash'), qr_payment: n('ed-qr'),
+    deposit: n('ed-dep'), cashout: n('ed-co')
+  };
+  const res = await api('editEntry', { id: editingEntry.id, updates });
+  if (!res.ok) { showToast('Error: ' + res.error); return; }
+  closeModal('edit-modal');
+  showToast('✔ Entry updated');
+  loadDashboard();
+}
+
+async function confirmDelete() {
+  if (!confirm(`Delete entry for ${editingEntry.shop} on ${editingEntry.date}? This cannot be undone.`)) return;
+  const res = await api('deleteEntry', { id: editingEntry.id });
+  if (!res.ok) { showToast('Error: ' + res.error); return; }
+  closeModal('edit-modal');
+  showToast('🗑 Entry deleted');
+  loadDashboard();
+}
+
+// ── STAFF MANAGEMENT ──────────────────────────────────────
+async function loadStaff() {
+  const res = await api('getStaff');
+  if (!res.ok) return;
+  document.getElementById('staff-tbody').innerHTML = res.staff.length === 0
+    ? `<tr><td colspan="4" class="empty">No staff accounts yet</td></tr>`
+    : res.staff.map(s => `<tr>
+        <td>${s.username}</td>
+        <td>${s.shop}</td>
+        <td>${s.active ? '<span class="ok-status">Active</span>' : '<span class="miss">Inactive</span>'}</td>
+        <td><button class="btn btn-red btn-sm" onclick="removeStaff('${s.username}')">Remove</button></td>
+      </tr>`).join('');
+}
+
+function openAddStaff() {
+  ['ns-user','ns-pass'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('add-staff-error').style.display = 'none';
+  document.getElementById('add-staff-modal').classList.add('open');
+}
+
+async function createStaff() {
+  const username=v('ns-user'), password=v('ns-pass'), shop=v('ns-shop');
+  if(!username||!password) { document.getElementById('add-staff-error').textContent='Fill all fields'; document.getElementById('add-staff-error').style.display='block'; return; }
+  const res = await api('addStaff', { username, password, shop });
+  if (!res.ok) { document.getElementById('add-staff-error').textContent=res.error; document.getElementById('add-staff-error').style.display='block'; return; }
+  closeModal('add-staff-modal');
+  showToast('✔ Staff account created');
+  loadStaff();
+}
+
+async function removeStaff(username) {
+  if (!confirm(`Remove ${username}? They won't be able to log in.`)) return;
+  const res = await api('removeStaff', { username });
+  if (!res.ok) { showToast('Error: ' + res.error); return; }
+  showToast('Staff removed');
+  loadStaff();
+}
+
+// ── EXPORT EXCEL ──────────────────────────────────────────
+async function exportExcel() {
+  const shop  = document.getElementById('exp-shop').value;
+  const month = document.getElementById('exp-month').value;
+  if (!month) { showToast('Select a month'); return; }
+
+  const res = await api('getEntries', { shop, month });
+  if (!res.ok) { showToast('Error: ' + res.error); return; }
+
+  const entries = res.entries || [];
+  const shops   = shop ? [shop] : SHOPS;
+  shops.forEach(s => buildExcelForShop(s, month, entries.filter(e=>e.shop===s)));
+  showToast(`Downloaded ${shops.length} file(s)`);
+}
+
+function buildExcelForShop(shop, monthStr, entries) {
+  const [year, mon] = monthStr.split('-').map(Number);
+  const daysInMonth = new Date(year, mon, 0).getDate();
+  const entryMap = {};
+  entries.forEach(e => { entryMap[e.date] = e; });
+
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const wsData = [
+    Array(15).fill(null),
+    [null,null,null,null,'VRC Daily Sales Report',...Array(10).fill(null)],
+    Array(15).fill(null),
+    ['Shop Name',...Array(13).fill(null),'VRC'],
+    ['Shop Location',...Array(13).fill(null),shop],
+    ['Month',...Array(13).fill(null),new Date(year,mon-1,1)],
+    Array(15).fill(null),
+    ['DATE','DAY','VR Chair','VR Shooting','Errors VR Chair','Errors VR Shooting',
+     'Total Games','Total Errors','Total Deposit','Total Cashout',
+     'Total Cash Payment','Total QR Payment','Total Sales (RM)','Daily Commission','Staff Name'],
+    Array(15).fill(null)
+  ];
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${year}-${String(mon).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const e = entryMap[dateStr];
+    const rd = new Date(year, mon-1, d);
+    const r = Array(15).fill(null);
+    r[0] = rd; r[1] = days[rd.getDay()];
+    if (e) {
+      r[2]=Number(e.vr_chair);r[3]=Number(e.vr_shoot);
+      r[4]=Number(e.err_chair);r[5]=Number(e.err_shoot);
+      r[6]=Number(e.total_games);r[7]=Number(e.total_errors);
+      r[8]=Number(e.deposit);r[9]=Number(e.cashout);
+      r[10]=Number(e.cash_payment);r[11]=Number(e.qr_payment);
+      r[12]=Number(e.total_sales);r[13]=e.status;r[14]=e.staff_name;
+    } else { r[6]=0;r[7]=0;r[12]=0;r[13]='OK'; }
+    wsData.push(r);
+  }
+
+  // Totals
+  const tot = r => entries.reduce((s,e)=>s+Number(e[r]||0),0);
+  wsData.push(['TOTAL',null,null,null,null,null,
+    tot('total_games'),tot('total_errors'),tot('deposit'),tot('cashout'),
+    tot('cash_payment'),tot('qr_payment'),tot('total_sales'),'OK',
+    tot('cash_payment')-tot('cashout')]);
+  wsData.push([...Array(14).fill(null),'Cash at Shop']);
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  ws['!cols'] = [{wch:20},{wch:15},{wch:21},{wch:21},{wch:20},{wch:18},{wch:13},{wch:18},{wch:13},{wch:13},{wch:13},{wch:13},{wch:13},{wch:13},{wch:18}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Apr-15');
+  XLSX.writeFile(wb, `VRC_${shop.replace(/\s+/g,'_')}_${monthStr}.xlsx`);
+}
+
+// ── AUTO-LOGIN ────────────────────────────────────────────
+window.addEventListener('load', () => {
+  if (session?.token) {
+    // Restore session
+    initApp();
+  }
+  // Handle shop from URL
+  const sp = new URLSearchParams(location.search).get('shop');
+  if (sp && SHOPS.includes(sp)) {
+    currentShop = sp;
+    document.querySelectorAll('#shop-pills .pill').forEach(p => {
+      const match = p.textContent.trim() === sp;
+      p.classList.toggle('active', match);
+    });
+  }
+});
+</script>
+</body>
+</html>
